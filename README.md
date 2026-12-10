@@ -1,58 +1,177 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# DISC Insight — Asesmen Gaya Perilaku DISC
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Web aplikasi tes kepribadian **DISC** berbasis metode **Forced Choice (MOST / LEAST)** untuk peserta publik, dilengkapi panel administrasi untuk mengelola instrumen, bank soal, interpretasi hasil, dan data peserta.
 
-## About Laravel
+Seluruh teks antarmuka menggunakan **Bahasa Indonesia**. Konten pernyataan (butir soal), interpretasi, dan pola profil **ditulis secara original** untuk aplikasi ini dan ditandai sebagai data **pengembangan / belum divalidasi** secara komersial.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Fitur
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+### Halaman Publik (Peserta)
+- **Beranda** editorial minimalis, **Instruksi Pengerjaan** (termasuk contoh ilustrasi pengisian), **Form Identitas** (nama wajib, email opsional sesuai konfigurasi instrumen).
+- **Halaman Tes** 24 kelompok × 4 pernyataan — tiap kelompok memilih 1 pernyataan **P (MOST)** dan 1 pernyataan **K (LEAST)** yang berbeda.
+- **Autosave AJAX** dengan debounce dan indikator status simpan (`Menyimpan...` / `Tersimpan (jam)` / gagal), navigasi kelompok, progres pengerjaan.
+- **Review Kelengkapan** sebelum pengiriman, konfirmasi SweetAlert, lalu **Halaman Hasil** dengan grafik Chart.js (radar, bar perbandingan, bar MOST/LEAST/CHANGE), tabel skor mentah, interpretasi dimensi & pola, **cetak/PDF**.
+- **Halaman Kebijakan Privasi** dan footer.
 
-## Learning Laravel
+### Panel Administrasi (`/admin`)
+- Login terpisah (hashing, CSRF, rate limit 5 percobaan/menit per email+IP, regenerasi sesi).
+- **Dashboard**: statistik percobaan, grafik aktivitas 14 hari, distribusi profil, percobaan terbaru.
+- **Instrumen & Versi Tes**: CRUD instrumen, kloning versi (draft), publikasi versi (versi lama otomatis diarsipkan), pengaturan aturan skor.
+- **Bank Soal**: CRUD kelompok & item per versi. Versi yang **sudah pernah dikerjakan peserta otomatis terkunci** — perubahan hanya bisa lewat kloning versi baru.
+- **Interpretasi Hasil**: kelola interpretasi DIMENSION dan PATTERN.
+- **Data Peserta**: pencarian, filter status/instrumen/tanggal, detail percobaan, **ekspor CSV**.
+- **Pengaturan Aplikasi**: nama situs, tagline, estimasi waktu, kontak, footer, konten privasi & disclaimer.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+### Skoring (tertelusuri, tanpa norma karangan)
+Layanan `App\Services\DiscScoringService` menjalankan tahapan berikut untuk setiap pengiriman tes:
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+1. **Validasi** — semua kelompok wajib terjawab, `MOST ≠ LEAST`, item harus berasal dari kelompok & versi yang sama.
+2. **Tally MOST** — jumlah skor per dimensi dari pilihan P.
+3. **Tally LEAST** — jumlah skor per dimensi dari pilihan K.
+4. **CHANGE** — `MOST − LEAST` per dimensi.
+5. **Konversi tabel** — hanya jika instrumen menandai `has_official_norms` **dan** tabel konversi tersedia (secara bawaan: **nonaktif**, sehingga yang tampil adalah **skor mentah**).
+6. **Perankingan** dengan tie-breaker baku `D, I, S, C` + pencocokan **pola profil** (BALANCED, kombinasi dua dimensi, single dimension).
+7. **Persist** beserta snapshot versi instrumen, kunci algoritma (`most_least_change_v1`), rincian perhitungan (`scoring_breakdown`), dan audit per kelompok.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+Skor mentah, tanpa persentil/sten/percentile karangan. Tidak ada norma komersial yang disertakan.
 
-## Agentic Development
+---
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Kebutuhan
+
+- PHP **8.4** + ekstensi yang dibutuhkan Laravel (mbstring, openssl, pdo, tokenizer, xml, ctype, fileinfo)
+- Composer
+- MySQL 8 (atau MariaDB setara) — atau SQLite untuk lingkungan uji
+- Node.js + npm (untuk build aset opsional; halaman memakai CDN Bootstrap 5.3, Font Awesome, SweetAlert2, Chart.js)
+
+## Instalasi
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer install
+copy .env.example .env        # Windows: copy, macOS/Linux: cp
+php artisan key:generate
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+### Konfigurasi `.env`
 
-## Contributing
+Variabel utama yang perlu disesuaikan:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```env
+APP_NAME="DISC Insight"
+APP_URL=http://localhost:8000
 
-## Code of Conduct
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=tes_disc
+DB_USERNAME=root
+DB_PASSWORD=
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+SESSION_DRIVER=database
+```
 
-## Security Vulnerabilities
+### Migrasi & Seeder
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+php artisan migrate
+php artisan db:seed
+```
 
-## License
+Seeder menghasilkan:
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+| Seeder | Isi |
+| --- | --- |
+| `AdminUserSeeder` | Akun administrator |
+| `AppSettingSeeder` | Pengaturan aplikasi (nama situs, privasi, disclaimer, dst.) |
+| `DiscDimensionSeeder` | 4 dimensi D/I/S/C |
+| `DiscPatternSeeder` | Pola BALANCED, 6 kombinasi, 4 single |
+| `DiscInstrumentSeeder` | Instrumen + versi `1.0.0`, **24 kelompok × 4 pernyataan original**, aturan skor |
+| `DiscInterpretationSeeder` | Interpretasi dimensi & pola |
+
+> **Kredensial admin bawaan**
+> Email: `admin@discinsight.test`
+> Sandi: `password`
+>
+> Dapat diganti saat seeding lewat environment variable:
+> `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_NAME`.
+
+> Seeder menandai seluruh konten sebagai **data pengembangan / belum divalidasi** dan **tidak** membuat hasil peserta palsu.
+
+Untuk mengulang dari awal (menghapus seluruh data): `php artisan migrate:fresh --seed`.
+
+## Menjalankan Secara Lokal
+
+```bash
+php artisan serve            # http://127.0.0.1:8000
+```
+
+atau menggunakan script bawaan:
+
+```bash
+composer run dev             # artisan dev (server + queue + logs + vite)
+```
+
+Jika ada perubahan aset front-end yang tidak muncul, jalankan `npm run build` (atau `npm run dev`).
+
+### Alur URL Publik
+
+| URL | Halaman |
+| --- | --- |
+| `/` | Beranda |
+| `/kebijakan-privasi` | Kebijakan privasi |
+| `/mulai` | Instruksi pengerjaan |
+| `/mulai/identitas` | Form identitas peserta |
+| `/tes/{token}` | Pengerjaan soal (autosave) |
+| `/tes/{token}/review` | Review kelengkapan |
+| `/tes/{token}/submit` | Pengiriman (server-side) |
+| `/hasil/{token}` | Halaman hasil + grafik |
+| `/hasil/{token}/cetak` | Versi cetak / PDF |
+| `/hasil/{token}/unduh-pdf` | Unduh PDF |
+| `/admin` | Panel administrasi |
+
+## Pengujian
+
+Proyek memakai **Pest** (PHPUnit). Konfigurasi `phpunit.xml` memakai SQLite `:memory:` sehingga tidak menyentuh database MySQL.
+
+```bash
+php artisan test             # seluruh suite
+vendor/bin/pest              # runner Pest langsung
+php artisan test --filter="ScoringTest"
+```
+
+Cakupan suite saat ini (62 test):
+
+- `PublicPagesTest` — halaman publik (beranda, privasi, instruksi, identitas).
+- `AdminAuthTest` — login/logout admin, kredensial salah, **rate limit 5/menit → 429**, redirect tamu, role non-admin.
+- `AttemptFlowTest` — memulai tes (token sesi), autosave + pointer kelompok, update tanpa duplikasi, `MOST ≠ LEAST`, item lintas kelompok ditolak, submit belum lengkap → error, submit lengkap → hasil, **double-submit idempoten (1 baris hasil)**.
+- `AccessControlTest` — IDOR: tanpa token sesi → 403, token lain → 403, token sendiri → 200, bypass admin untuk melihat hasil, percobaan selesai tidak bisa diedit.
+- `ScoringTest` — tally MOST/LEAST/CHANGE, pola BALANCED, tanpa data norma karangan, snapshot versi & algoritma, penolakan `MOST == LEAST`, determinisme skor.
+- `AdminPanelTest` — halaman admin, versi terkunci menolak perubahan, kloning/publikasi versi, **skor hasil lama tetap stabil** setelah versi baru dipublikasikan.
+
+## Catatan Keamanan & Integritas
+
+- Akses peserta **tanpa akun**: diikat ke **token unik percobaan** yang disimpan di sesi (`disc_attempt_tokens`) — dicek server-side lewat `DiscAttemptPolicy` (anti-IDOR).
+- Skor **tidak pernah** dipercaya dari klien; seluruh perhitungan dilakukan di server saat submit.
+- Submit dalam **transaksi + `lockForUpdate`** dan bersifat **idempoten** (submit ganda tidak menghasilkan duplikat hasil).
+- Validasi server: `different:most_item_id`, item wajib berasal dari kelompok/versi yang sama, semua kelompok wajib terjawab.
+- Rate limiting: `admin-login` 5/menit, `disc-start` 15/menit/IP, `disc-save` 120/menit.
+- Versi instrumen yang sudah digunakan peserta **terkunci** untuk perubahan bank soal/skoring; perubahan dilakukan lewat **kloning versi baru** sehingga hasil lama tetap dapat direproduksi.
+
+## Struktur Penting
+
+```
+app/Http/Controllers/PublicSite/   # alur peserta (beranda, tes, hasil)
+app/Http/Controllers/Admin/        # panel administrasi
+app/Http/Requests/                 # validasi form (public & admin)
+app/Services/DiscScoringService.php     # algoritma skor
+app/Services/DiscAttemptService.php     # mulai/simpan/submit percobaan
+app/Services/DiscResultService.php      # data halaman hasil
+app/Services/DiscReportService.php      # data cetak/PDF
+app/Services/DiscInstrumentService.php  # kloning & publikasi versi
+app/Policies/DiscAttemptPolicy.php      # otorisasi peserta/admin
+database/seeders/                  # data pengembangan
+resources/views/                   # blade (public.* & admin.*)
+tests/Feature/                     # suite Pest
+```
